@@ -1,29 +1,39 @@
-import { SITE_CONFIG } from '@/lib/site-config'
+'use client'
+
+import Link from 'next/link'
+import { ArrowRight } from 'lucide-react'
 import { pagesContent } from '@/editable/content/pages.content'
 import { EditableSiteShell } from '@/editable/shell/EditableSiteShell'
+import { editableDesignContract as dc } from '@/editable/layouts/design-contract'
+import { PageHero } from '@/editable/sections/PageHero'
 
 export default function AboutPage() {
+  const about = pagesContent.about
   return (
     <EditableSiteShell>
-      <main className="px-4 py-14 sm:px-6 lg:px-8">
-        <section className="mx-auto grid max-w-[var(--editable-container)] gap-8 lg:grid-cols-[1.1fr_0.9fr]">
-          <article className="rounded-sm border border-[var(--editable-border)] bg-[var(--slot4-surface-bg)] p-8 lg:p-12">
-            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[var(--slot4-accent)]">{pagesContent.about.badge}</p>
-            <h1 className="editable-display mt-5 text-5xl font-semibold tracking-[-0.02em]">About {SITE_CONFIG.name}</h1>
-            <p className="mt-5 max-w-2xl text-base leading-8 text-[var(--slot4-muted-text)]">{pagesContent.about.description}</p>
-            <div className="mt-8 space-y-4 text-sm leading-8 text-[var(--slot4-muted-text)]">
-              {pagesContent.about.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
-            </div>
-          </article>
-          <aside className="space-y-4">
-            {pagesContent.about.values.map((value) => (
-              <div key={value.title} className="rounded-sm border border-[var(--editable-border)] bg-[var(--slot4-panel-bg)] p-6">
-                <h2 className="editable-display text-xl font-semibold">{value.title}</h2>
-                <p className="mt-3 text-sm leading-7 text-[var(--slot4-muted-text)]">{value.description}</p>
+      <main>
+          <PageHero title={about.title} />
+          <section className={`${dc.shell.section} ${dc.shell.sectionY}`}>
+            <div className="mx-auto max-w-3xl">
+              <p className="serif-lead drop-cap text-xl leading-[1.6] sm:text-[1.6rem] sm:leading-[1.52]">{about.description}</p>
+              <div className="mt-10 space-y-6 text-base leading-[1.85]">
+                {about.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
               </div>
-            ))}
-          </aside>
-        </section>
+              <ul className="mt-14 border-t border-[var(--editable-border)]">
+                {about.values.map((value) => (
+                  <li key={value.title} className="border-b border-[var(--editable-border)]">
+                    <Link href={value.href} className="group flex items-center justify-between gap-6 py-6">
+                      <span>
+                        <span className="editable-display block text-2xl transition-colors duration-200 group-hover:text-[var(--slot4-accent)]">{value.title}</span>
+                        <span className="mt-1 block text-sm text-[var(--slot4-muted-text)]">{value.description}</span>
+                      </span>
+                      <ArrowRight className="h-5 w-5 shrink-0 text-[var(--slot4-accent)]" aria-hidden="true" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
       </main>
     </EditableSiteShell>
   )
