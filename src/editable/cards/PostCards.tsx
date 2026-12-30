@@ -1,123 +1,99 @@
 import Link from 'next/link'
-import { ArrowRight, Clock3 } from 'lucide-react'
 import type { SitePost } from '@/lib/site-connector'
 import type { TaskKey } from '@/lib/site-config'
-import { editableDesignContract as dc, editablePalette as pal } from '@/editable/layouts/design-contract'
+import { editableDesignContract as dc } from '@/editable/layouts/design-contract'
+import { PostImage } from '@/editable/cards/PostImage'
+import { PostMeta } from '@/editable/sections/PageHero'
+import { categoryOf, coverOf, dateOf, excerptOf, hrefOf, imagesOf, kindLabel, logoOf, toPlainText } from '@/editable/cards/post-view'
 
-export function getEditablePostImage(post?: SitePost | null) {
-  const media = Array.isArray(post?.media) ? post?.media : []
-  const mediaUrl = media.find((item) => typeof item?.url === 'string' && item.url)?.url
-  const content = post?.content && typeof post.content === 'object' ? post.content as Record<string, unknown> : {}
-  const images = Array.isArray(content.images) ? content.images : []
-  const contentImage = images.find((url): url is string => typeof url === 'string' && Boolean(url))
-  const logo = typeof content.logo === 'string' ? content.logo : ''
-  return mediaUrl || contentImage || logo || '/placeholder.svg?height=900&width=1400'
-}
+export { toPlainText }
 
-// Reduce any content payload — rich HTML, entity-encoded HTML, or already-plain text — to
-// a clean plain-text card summary. Card excerpts must never show raw markup regardless of
-// what the content API sends. Two tag-strip passes (before + after entity decode) also catch
-// entity-encoded markup like &lt;p&gt;.
-export function toPlainText(value: unknown): string {
-  if (typeof value !== 'string') return ''
-  return value
-    .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#0?39;|&apos;/gi, "'")
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-}
+export const getEditablePostImage = (post?: SitePost | null) => imagesOf(post)[0] || coverOf(post)
+export const getEditableExcerpt = excerptOf
+export const getEditableCategory = (post?: SitePost | null) => categoryOf(post) || 'Featured'
+export const postHref = (task: TaskKey, post: SitePost, route = `/${task}`) => `${route}/${post.slug}`
 
-export function getEditableExcerpt(post?: SitePost | null, limit = 150) {
-  const content = post?.content && typeof post.content === 'object' ? post.content as Record<string, unknown> : {}
-  const raw =
-    (typeof content.description === 'string' && content.description) ||
-    (typeof content.summary === 'string' && content.summary) ||
-    (typeof post?.summary === 'string' && post.summary) ||
-    (typeof content.body === 'string' && content.body) ||
-    (typeof content.excerpt === 'string' && content.excerpt) ||
-    ''
-  const clean = toPlainText(raw)
-  return clean.length > limit ? `${clean.slice(0, limit).trim()}...` : clean
-}
+type CardProps = { post: SitePost; href: string; task?: TaskKey }
 
-export function getEditableCategory(post?: SitePost | null) {
-  const content = post?.content && typeof post.content === 'object' ? post.content as Record<string, unknown> : {}
-  return (typeof content.category === 'string' && content.category) || post?.tags?.[0] || 'Featured'
-}
-
-export function postHref(task: TaskKey, post: SitePost, route = `/${task}`) {
-  return `${route}/${post.slug}`
-}
-
-export function EditorialFeatureCard({ post, href, label = 'Featured read' }: { post: SitePost; href: string; label?: string }) {
+function CardImage({ post, className = '' }: { post: SitePost; className?: string }) {
+  const image = imagesOf(post)[0]
+  const isLogo = Boolean(image) && image === logoOf(post)
   return (
-    <Link href={href} className={`group block min-w-0 overflow-hidden ${dc.surface.dark} ${dc.motion.lift}`}>
-      <div className="relative min-h-[520px] p-6 sm:p-8 lg:min-h-[620px]">
-        <img src={getEditablePostImage(post)} alt={post.title} className="absolute inset-0 h-full w-full object-cover opacity-55 transition duration-500 group-hover:scale-105" />
-        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(24,20,17,0.1),rgba(24,20,17,0.86))]" />
-        <div className="relative z-10 flex h-full min-h-[460px] flex-col justify-end lg:min-h-[560px]">
-          <span className={`${dc.type.eyebrow} ${pal.accentSoftText}`}>{label}</span>
-          <h3 className="mt-5 max-w-3xl text-4xl font-black leading-[0.95] tracking-[-0.07em] sm:text-5xl lg:text-6xl">{post.title}</h3>
-          <p className="mt-5 max-w-2xl text-sm leading-8 text-white/75 sm:text-base">{getEditableExcerpt(post, 190)}</p>
-          <span className={`mt-8 inline-flex w-fit items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-bold ${pal.panelText}`}>
-            Read story <ArrowRight className="h-4 w-4" />
-          </span>
+    <div className={`overflow-hidden ${isLogo ? 'bg-white' : 'bg-[var(--slot4-media-bg)]'} ${className}`}>
+      <PostImage src={image} fallback={coverOf(post)} className={`h-full w-full transition-transform duration-700 group-hover:scale-[1.04] ${isLogo ? 'object-contain p-6' : 'object-cover'}`} />
+    </div>
+  )
+}
+
+/** The reference article card: photo, overlapping red tag, serif title, date, reading time. */
+export function RailPostCard({ post, href, task = 'article' }: CardProps & { index?: number }) {
+  const date = dateOf(post)
+  return (
+    <article className="h-full">
+      <Link href={href} className="group flex h-full flex-col bg-white text-center shadow-[0_10px_30px_rgba(16,32,36,0.08)] transition-shadow duration-300 hover:shadow-[0_18px_44px_rgba(16,32,36,0.16)]">
+        <CardImage post={post} className="aspect-[16/10]" />
+        <div className="flex flex-1 flex-col items-center px-6 pb-8">
+          <span className={`${dc.type.tag} relative -mt-3 max-w-full truncate`}>{categoryOf(post) || kindLabel[task]}</span>
+          <h3 className="mt-5 line-clamp-3 text-balance text-2xl leading-[1.25] text-[var(--slot4-page-text)] transition-colors duration-200 [overflow-wrap:anywhere] group-hover:text-[var(--slot4-accent)]">{post.title}</h3>
+          {date ? <p className="mt-3 text-sm text-[var(--slot4-soft-muted-text)]">{date}</p> : null}
+          <PostMeta post={post} task={task} className="mt-auto pt-5" />
         </div>
-      </div>
-    </Link>
+      </Link>
+    </article>
   )
 }
 
-export function RailPostCard({ post, href, index }: { post: SitePost; href: string; index: number }) {
+/** Sidebar card used under "Our latest publications". */
+export function CompactIndexCard({ post, href, task = 'article' }: CardProps & { index?: number }) {
+  const date = dateOf(post)
   return (
-    <Link href={href} className={`group ${dc.layout.minRailCard} block overflow-hidden ${dc.surface.card} ${dc.motion.lift}`}>
-      <div className={`${dc.media.frame} ${dc.media.ratio}`}>
-        <img src={getEditablePostImage(post)} alt={post.title} className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105" />
-        <span className={`absolute left-4 top-4 rounded-full ${pal.darkBg} px-3 py-1 text-[10px] font-black uppercase tracking-[0.2em] text-white`}>No. {String(index + 1).padStart(2, '0')}</span>
-      </div>
-      <div className="p-5">
-        <p className={`${dc.type.eyebrow} ${pal.accentText}`}>{getEditableCategory(post)}</p>
-        <h3 className={`mt-3 line-clamp-3 text-2xl font-black leading-tight tracking-[-0.05em] ${pal.panelText}`}>{post.title}</h3>
-        <p className={`mt-3 line-clamp-3 text-sm leading-7 ${pal.softMutedText}`}>{getEditableExcerpt(post, 135)}</p>
-      </div>
-    </Link>
+    <article className="border-b border-[var(--editable-border)] pb-8 last:border-0">
+      <Link href={href} className="group flex flex-col items-center text-center">
+        <CardImage post={post} className="aspect-[16/10] w-full" />
+        <span className={`${dc.type.tag} mt-5 max-w-full truncate`}>{categoryOf(post) || kindLabel[task]}</span>
+        <h3 className="mt-3 line-clamp-3 text-balance text-xl leading-snug transition-colors duration-200 [overflow-wrap:anywhere] group-hover:text-[var(--slot4-accent)]">{post.title}</h3>
+        {date ? <p className="mt-2 text-sm text-[var(--slot4-soft-muted-text)]">{date}</p> : null}
+        <PostMeta post={post} task={task} className="mt-3" />
+      </Link>
+    </article>
   )
 }
 
-export function CompactIndexCard({ post, href, index }: { post: SitePost; href: string; index: number }) {
+/** One line per post, for long lists. */
+export function ArticleListCard({ post, href, task = 'article' }: CardProps & { index?: number }) {
   return (
-    <Link href={href} className={`group block min-w-0 ${dc.surface.soft} p-5 ${dc.motion.lift}`}>
-      <div className="flex items-start gap-4">
-        <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${pal.darkBg} text-xs font-black text-white`}>{index + 1}</span>
+    <article className="border-b border-[var(--editable-border)]">
+      <Link href={href} className="group grid gap-x-8 gap-y-2 py-6 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
         <div className="min-w-0">
-          <p className={`flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] ${pal.accentText}`}><Clock3 className="h-3.5 w-3.5" /> {getEditableCategory(post)}</p>
-          <h3 className={`mt-2 line-clamp-2 text-xl font-black leading-tight tracking-[-0.04em] ${pal.panelText}`}>{post.title}</h3>
-          <p className={`mt-2 line-clamp-2 text-sm leading-6 ${pal.softMutedText}`}>{getEditableExcerpt(post, 105)}</p>
+          <h3 className="text-xl leading-snug transition-colors duration-200 [overflow-wrap:anywhere] group-hover:text-[var(--slot4-accent)]">{post.title}</h3>
+          <p className="mt-1.5 text-sm text-[var(--slot4-muted-text)]">{[categoryOf(post) || kindLabel[task], dateOf(post)].filter(Boolean).join(', ')}</p>
         </div>
-      </div>
-    </Link>
+        <PostMeta post={post} task={task} />
+      </Link>
+    </article>
   )
 }
 
-export function ArticleListCard({ post, href, index }: { post: SitePost; href: string; index: number }) {
+/** Horizontal feature: large photo beside the title and excerpt. */
+export function EditorialFeatureCard({ post, href, label, task = 'article' }: CardProps & { label?: string }) {
   return (
-    <Link href={href} className={`group grid min-w-0 gap-5 overflow-hidden ${dc.surface.card} p-4 ${dc.motion.lift} sm:grid-cols-[220px_minmax(0,1fr)]`}>
-      <div className={`${dc.media.frame} aspect-[16/12] sm:aspect-auto sm:min-h-[190px]`}>
-        <img src={getEditablePostImage(post)} alt={post.title} className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105" />
-      </div>
-      <div className="min-w-0 p-2 sm:py-4 sm:pr-5">
-        <p className={`${dc.type.eyebrow} ${pal.accentText}`}>Read {String(index + 1).padStart(2, '0')}</p>
-        <h2 className={`mt-3 line-clamp-3 text-2xl font-black leading-tight tracking-[-0.05em] ${pal.panelText} sm:text-3xl`}>{post.title}</h2>
-        <p className={`mt-4 line-clamp-3 text-sm leading-7 ${pal.softMutedText}`}>{getEditableExcerpt(post, 180)}</p>
-        <span className={`mt-5 inline-flex items-center gap-2 text-sm font-black ${pal.panelText}`}>Open article <ArrowRight className="h-4 w-4" /></span>
-      </div>
-    </Link>
+    <article>
+      <Link href={href} className="group grid bg-white md:grid-cols-2">
+        <CardImage post={post} className="aspect-[16/10] md:aspect-auto md:min-h-[320px]" />
+        <div className="flex flex-col items-start justify-center p-7 sm:p-10">
+          <span className={dc.type.tag}>{label || categoryOf(post) || kindLabel[task]}</span>
+          <h3 className="mt-5 text-3xl leading-tight [overflow-wrap:anywhere] group-hover:text-[var(--slot4-accent)]">{post.title}</h3>
+          <p className="mt-4 line-clamp-4 text-base leading-7 text-[var(--slot4-muted-text)]">{excerptOf(post, 220)}</p>
+        </div>
+      </Link>
+    </article>
+  )
+}
+
+export function PostGrid({ posts, task }: { posts: SitePost[]; task: TaskKey }) {
+  return (
+    <div className={dc.layout.cardGrid}>
+      {posts.map((post) => <RailPostCard key={post.id || post.slug} post={post} task={task} href={hrefOf(task, post)} />)}
+    </div>
   )
 }
